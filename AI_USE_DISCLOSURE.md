@@ -14,19 +14,18 @@ The public repository contains the reproducible technical record: the exact
 experimental classifier prompt, shared-input construction, model/configuration
 documentation, aggregate results, scorecard, tests and verification scripts.
 The separate course supplement contains the fuller course-only record,
-including screened available contributor exchanges, all 15 experimental
-request objects and verbatim response texts, the adjudication ledger, and the
-original completed reviewer workbooks.
+including a screened team technical prompt record, all 15 experimental request
+objects and verbatim response texts, the adjudication ledger, and the original
+completed reviewer workbooks.
 
-The contributor record is bounded by what the platforms and authors supplied.
-Three selected Xichen technical prompts are included in English translation,
-and five Yuxin exports were screened for relevance and private identifiers.
-Xichen's original Chinese wording and nontechnical messages are omitted, and
-the translations are not presented as verbatim transcripts. No interactive
-Noah prompt/output export was supplied, so none was reconstructed from memory
-or inferred from the workbook. The available Noah-associated workbook is
-explicitly marked as an AI-assisted provisional review and is not represented
-as an independent human annotation.
+The team prompt record contains eight selected technical requests normalized
+into English. It is not a complete or verbatim transcript, and requests are not
+attributed to individual contributors at message level. Nontechnical and
+private collaboration exchanges are omitted. No interactive Noah prompt/output
+export was supplied, so none was reconstructed from memory or inferred from the
+workbook. The available Noah-associated workbook is explicitly marked as an
+AI-assisted provisional review and is not represented as an independent human
+annotation.
 
 Contributor chats, reviewer workbooks, copyrighted source PDFs, private access
 identifiers and full raw API envelopes are not published in this repository.
