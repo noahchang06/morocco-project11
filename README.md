@@ -100,13 +100,23 @@ Several files are dated snapshots that were accurate when written. Read the curr
 
 ## Collaboration
 
-Use a feature branch and pull request for changes. Run the tests before opening a PR. Never use model predictions as gold labels or tune the baseline on held-out errors. Keep reviewer exports separate until independent labeling is complete.
+Use a feature branch and pull request for changes. Run the tests and the checks below before opening a PR.
+
+```sh
+python3 -m pip install -e ".[dev]"      # installs ruff at the version CI uses
+ruff check .
+ruff format .
+```
+
+Formatting is automatic: ruff for Python and prettier for [`morocco/review_template.html`](morocco/review_template.html), the page behind the evidence and reviewer tools. Two modules are excluded on purpose and must stay byte-identical: `morocco/run_model.py` and `morocco/ocr_backfill.py` each store a SHA-256 of their own source in the runs they produce and refuse to resume a run made by different bytes. Change them only when starting a new run series, and say so in the PR.
+
+If a run stops with a message about a `.running` file, a previous process was killed before it could remove its lock. When no run is active, delete that file and rerun; saved responses are kept and none is requested again. Never use model predictions as gold labels or tune the baseline on held-out errors. Keep reviewer exports separate until independent labeling is complete.
 
 No open-source license has been assigned; the team should decide licensing before public distribution. Source documents retain their original rights and sharing conditions.
 
 ## Tests
 
-The [GitHub Actions workflow](.github/workflows/tests.yml) runs the offline test suite and generates the public scorecard on Python 3.12 and 3.14. The suite also checks that the numbers quoted in this README and on the results page match what the scorecard computes from the published counts. The November 9 study archive stays with the team and can be checked separately using the [archive verification command](docs/pilot/README.md#reproduce-the-tables).
+The [GitHub Actions workflow](.github/workflows/tests.yml) installs the package, runs the offline test suite and generates the public scorecard on Python 3.12 and 3.14. Separate jobs run the lint and format checks and the OCR test, which needs PyMuPDF and is skipped everywhere else. The suite also checks that the numbers quoted in this README and on the results page match what the scorecard computes from the published counts. The November 9 study archive stays with the team and can be checked separately using the [archive verification command](docs/pilot/README.md#reproduce-the-tables).
 
 ### November 8 five-record run
 
