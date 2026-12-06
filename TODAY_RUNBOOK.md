@@ -59,7 +59,7 @@ python3 -m morocco.experiment evaluate data/human-reviewed-frozen \
 python3 -m unittest discover -s tests -v
 ```
 
-API key 仅存在本地忽略文件/环境变量，不在交付包或仓库中。代码更新在 PR #2，未合并 main。
+API key 仅存在本地忽略文件/环境变量，不在交付包或仓库中。代码更新在 PR #2，已于 2026-11-19 合并到 main。
 
 
 ### Offline completion after human review

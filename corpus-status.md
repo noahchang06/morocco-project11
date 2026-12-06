@@ -1,5 +1,7 @@
 # Corpus status — first ingestion
 
+> Snapshot from October 2026. The zero counts for reviewed records and experiments describe that date. Later work is in the [November 8 checkpoint](PROGRESS_2026-11-08.md), which also reports the separate OCR pass over empty pages, and the [November 9 results](docs/pilot/README.md).
+
 Source: local TA folder `Downloads/Morroco`.
 
 - PDF files: 54

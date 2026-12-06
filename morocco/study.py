@@ -84,29 +84,53 @@ def baseline(record):
             'rule_version': RULE_VERSION, 'reason': 'unique unnegated cue' if quote else 'absent, negated, or conflicting cues'}
 
 
+def scores(matrix):
+    """Stage scores from a confusion matrix: one row per gold label in LABELS order.
+
+    The first four columns are stage predictions. Any further column is an
+    audit bucket (for example logged response failures): it lowers recall for
+    its row and is never counted as a prediction of a deployment stage.
+
+    macro_f1 is the protocol's headline number: a fixed average over all four
+    labels, so a label absent from both gold and predictions contributes zero.
+    macro_f1_observed_labels averages only labels that occur in gold or in
+    predictions (scikit-learn's default); the two agree whenever every label is
+    observed. Report the fixed value; use the other to see how much of a low
+    score on a small subset is caused by absent labels.
+    """
+    n = sum(map(sum, matrix))
+    per_label = {}
+    for i, label in enumerate(LABELS):
+        tp = matrix[i][i]
+        actual = sum(matrix[i])
+        predicted = sum(row[i] for row in matrix)
+        per_label[label] = {'precision': tp / predicted if predicted else 0,
+                            'recall': tp / actual if actual else 0,
+                            'f1': 2 * tp / (actual + predicted) if actual + predicted else 0,
+                            'support': actual}
+    observed = [label for i, label in enumerate(LABELS)
+                if sum(matrix[i]) + sum(row[i] for row in matrix)]
+    op_count = sum(row[0] for row in matrix)
+    false_op = op_count - matrix[0][0]
+    return {'n': n, 'macro_f1': sum(s['f1'] for s in per_label.values()) / len(LABELS),
+            'macro_f1_observed_labels': (sum(per_label[label]['f1'] for label in observed) / len(observed)
+                                         if observed else None),
+            'observed_labels': observed,
+            'accuracy': sum(matrix[i][i] for i in range(len(LABELS))) / n if n else None,
+            'per_label': per_label, 'labels': LABELS, 'confusion_matrix': matrix,
+            'false_operational_numerator': false_op, 'operational_prediction_denominator': op_count,
+            'false_operational_rate': false_op / op_count if op_count else None}
+
+
 def metrics(gold, predictions):
     if not gold or set(gold) != set(predictions):
         raise ValueError('Require nonempty gold and exactly matching prediction IDs')
     if any(label not in LABELS for label in [*gold.values(), *predictions.values()]):
         raise ValueError('Unknown label')
-    matrix = [[0] * 4 for _ in LABELS]
+    matrix = [[0] * len(LABELS) for _ in LABELS]
     for key, actual in gold.items():
         matrix[LABELS.index(actual)][LABELS.index(predictions[key])] += 1
-    scores = {}
-    for i, label in enumerate(LABELS):
-        tp = matrix[i][i]
-        actual = sum(matrix[i])
-        predicted = sum(row[i] for row in matrix)
-        scores[label] = {'precision': tp / predicted if predicted else 0,
-                         'recall': tp / actual if actual else 0,
-                         'f1': 2 * tp / (actual + predicted) if actual + predicted else 0,
-                         'support': actual}
-    op_count = sum(row[0] for row in matrix)
-    false_op = op_count - matrix[0][0]
-    return {'n': len(gold), 'macro_f1': sum(s['f1'] for s in scores.values()) / 4,
-            'per_label': scores, 'labels': LABELS, 'confusion_matrix': matrix,
-            'false_operational_numerator': false_op, 'operational_prediction_denominator': op_count,
-            'false_operational_rate': false_op / op_count if op_count else None}
+    return scores(matrix)
 
 
 def main():

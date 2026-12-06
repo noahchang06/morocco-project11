@@ -222,6 +222,10 @@ def evaluate(directory, predictions_path, gold_path, output, subset='test', iter
     for name, score in result['metrics'].items():
         rate = score['false_operational_rate']
         report.append(f"| {name} | {score['macro_f1']:.4f} | {score['false_operational_numerator']}/{score['operational_prediction_denominator']} | {rate if rate is not None else 'undefined'} |")
+    report.extend(['', 'Secondary descriptive values. Accuracy counts a logged failure as wrong. Observed-label macro-F1 averages only stages that occur in the reference or the predictions; it equals the fixed value when all four occur.', '',
+                   '| Method | Accuracy | Macro-F1 over observed labels | Observed labels |', '|---|---:|---:|---:|'])
+    for name, score in result['metrics'].items():
+        report.append(f"| {name} | {score['accuracy']:.4f} | {score['macro_f1_observed_labels']:.4f} | {len(score['observed_labels'])} of {len(LABELS)} |")
     for name, score in result['metrics'].items():
         columns = score['prediction_columns']
         report.extend(['', '## ' + name, '',

@@ -1,4 +1,4 @@
-> The [November 9 results](docs/pilot/README.md) cover the 15 supplied records in the report. For the earlier five-record execution, see [PROGRESS_2026-11-08.md](PROGRESS_2026-11-08.md), [TODAY_RUNBOOK.md](TODAY_RUNBOOK.md), and [bounded source protocol](docs/EXECUTION_PROTOCOL_2026-11-08.md). The sections below are historical project planning and corpus snapshots. Independent human labels for the five-record exercise were pending at this checkpoint.
+> The [November 9 results](docs/pilot/README.md) cover the 15 supplied records in the report. For the earlier five-record execution, see [PROGRESS_2026-11-08.md](PROGRESS_2026-11-08.md), [TODAY_RUNBOOK.md](TODAY_RUNBOOK.md), and [bounded source protocol](docs/EXECUTION_PROTOCOL_2026-11-08.md). The sections below are historical project planning and corpus snapshots. Independent human labels for the five-record exercise were pending at this checkpoint. Changes since this snapshot: ingestion now uses pypdf unless `--extractor pymupdf` is passed, a model runner exists, and the test count has grown. Machine-specific paths have been replaced with `<project-root>`, `<source-folder>` and `<codex-runtime>` placeholders.
 
 # Morocco Diplomacy Lab Project 11 — team handoff
 
@@ -80,19 +80,19 @@ This collection includes policy, legislation, institutional announcements, repor
 Current project root:
 
 ```text
-/Users/noah/Documents/Codex/2026-10-17/read/outputs/morocco-research
+<project-root>/morocco-research
 ```
 
 Original source folder and downloaded archive:
 
 ```text
-/Users/noah/Downloads/Morroco
-/Users/noah/Downloads/Morroco.zip
+<source-folder>/Morroco
+<source-folder>/Morroco.zip
 ```
 
 The spelling `Morroco` is the actual source-folder spelling. Original PDFs have not been modified. They are **not included in the project handoff ZIP**; teammates need access to the shared TA source collection or a separately transferred copy. The handoff ZIP includes extracted text, metadata, code, tests and the generated offline tool. Respect the source folder’s sharing permissions when transferring it.
 
-Extract the ZIP, open a terminal in the extracted `morocco-research` directory, and use relative project commands below. Source paths containing `/Users/noah` are local to Noah’s machine; change the input folder path on another machine. No remote repository, pushed commit, hosted application or cloud deployment was created in this work.
+Extract the ZIP, open a terminal in the extracted `morocco-research` directory, and use relative project commands below. The `<source-folder>` placeholder stands for wherever the collection was downloaded on the original machine; use your own input folder path. No remote repository, pushed commit, hosted application or cloud deployment was created in this work.
 
 ## 5. Code and artifact map
 
@@ -144,7 +144,7 @@ Paths below are relative to the project root above.
 On a teammate’s machine, substitute the actual extracted project path in the first command. A clean environment with pypdf only reproduces the recorded extractor choice.
 
 ```sh
-cd /Users/noah/Documents/Codex/2026-10-17/read/outputs/morocco-research
+cd <project-root>/morocco-research
 python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install 'pypdf==6.10.0'
@@ -156,7 +156,7 @@ Expected test summary: `Ran 13 tests` and `OK`. The library is optional for the 
 The already available bundled interpreter on Noah’s machine is:
 
 ```text
-/Users/noah/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3
+<codex-runtime>/python/bin/python3
 ```
 
 ### B. Re-ingest only when needed
@@ -164,7 +164,7 @@ The already available bundled interpreter on Noah’s machine is:
 Processed data already exists; do not rebuild it merely to open the review tool.
 
 ```sh
-python3 -m morocco.ingest /Users/noah/Downloads/Morroco --output data/processed
+python3 -m morocco.ingest <source-folder>/Morroco --output data/processed
 python3 -m morocco.pilot --processed data/processed --output data/pilot --plan-output pilot-plan.md
 python3 -m morocco.review --output evidence-review.html
 ```

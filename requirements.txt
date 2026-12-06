@@ -1,2 +1,2 @@
-# Recorded corpus extractor. Installing PyMuPDF changes extractor precedence.
+# Recorded corpus extractor. Ingestion uses pypdf unless --extractor pymupdf is passed.
 pypdf==6.10.0
