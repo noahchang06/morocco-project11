@@ -70,7 +70,10 @@ def complete(directory, output, subset='test', transport=None):
             api_key = os.environ.get('OPENAI_API_KEY')
             if not api_key:
                 raise ValueError('OPENAI_API_KEY is required for unattempted requests')
-            transport = lambda body: post(body, api_key)
+
+            def transport(body):
+                return post(body, api_key)
+
         predictions, failures = [], []
         for key in selected:
             saved = cached.get(key)

@@ -6,7 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 import random
-from .study import LABELS, baseline, evidence_age, metrics, read_jsonl, split, validate
+from .study import LABELS, baseline, evidence_age, read_jsonl, split
 from .evidence import prepare
 from .evaluation import failure_metrics
 
@@ -188,7 +188,7 @@ def agreement(first, second):
     n = len(first)
     observed = sum(first[k] == second[k] for k in first) / n
     a, b = Counter(first.values()), Counter(second.values())
-    expected = sum(a[l] * b[l] for l in LABELS) / n**2
+    expected = sum(a[label] * b[label] for label in LABELS) / n**2
     return {
         'n': n,
         'raw_agreement': observed,

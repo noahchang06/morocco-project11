@@ -1,4 +1,3 @@
-import copy
 import json
 from pathlib import Path
 import tempfile
@@ -6,7 +5,7 @@ import unittest
 
 from morocco.complete_batch import complete
 from morocco.experiment import freeze, write_jsonl
-from morocco.finalize import prepare_reviews, finalize, validate_reviews
+from morocco.finalize import prepare_reviews, finalize
 from morocco.run_model import run
 
 

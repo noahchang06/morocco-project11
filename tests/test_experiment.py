@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
-from morocco.experiment import agreement, bootstrap, check_predictions, evaluate, freeze, verify, write_jsonl
+from morocco.experiment import agreement, check_predictions, evaluate, freeze, verify, write_jsonl
 from morocco.evidence import prepare
 from morocco.review import build
 from morocco.study import metrics, split

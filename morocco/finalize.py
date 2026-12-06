@@ -9,7 +9,7 @@ from pathlib import Path
 from .experiment import agreement, check_predictions, evaluate, unique, verify, write_json, write_jsonl
 from .review import HTML
 from .run_model import digest, parse_response, payload
-from .study import LABELS, read_jsonl
+from .study import read_jsonl
 
 REASONS = {'outdated', 'conflicting', 'ambiguous', 'unverified'}
 
