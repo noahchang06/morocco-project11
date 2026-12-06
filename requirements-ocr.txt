@@ -1,0 +1,6 @@
+# Optional: only for morocco.ocr_backfill and its test. Also needs a local Tesseract
+# binary with the eng (and ideally fra) traineddata files.
+# The PyMuPDF version used for the November 2026 OCR pass was not recorded here;
+# pin it once known. Installing it no longer changes which extractor ingestion uses.
+-r requirements.txt
+PyMuPDF
