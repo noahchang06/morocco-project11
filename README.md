@@ -25,7 +25,7 @@ As of December 2026:
 
 ### Known gaps and suggested next steps
 
-1. **Separate the two decisions inside the label.** Apply the two-year evidence-age rule in code for every method, then score stage classification on its own. The pilot's score gap currently mixes the two.
+1. **Separate the two decisions inside the label.** `morocco.experiment evaluate` now applies the two-year evidence-age rule in code and reports stage classification separately (see `evidence_age_analysis` in `results.json` and the last section of `report.md`). It has been tested on synthetic records only. Rerun the evaluation on the private pilot run to get the real split; the published score gap still mixes the two.
 2. **Give the comparison a real baseline.** Either revise the rule cues on development data only and re-freeze them under a new `RULE_VERSION`, or present the rules as the majority-class floor they currently are.
 3. **Clarify the pilot stage.** Neither reference pilot was predicted as a pilot. Add worked examples to the guide and prompt before the next run.
 4. **Collect independently labelled records.** Two reviewers label before anyone sees predictions; report agreement and intervals. Even 15 to 20 such records would support a stronger claim than the current sample.

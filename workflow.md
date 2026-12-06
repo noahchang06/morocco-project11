@@ -66,7 +66,7 @@ python3 -m morocco.experiment evaluate data/experiment-v1 \
   --output data/results-v1
 ```
 
-Outputs include fixed four-class macro-F1, accuracy, macro-F1 over observed labels, per-class precision/recall/support, a confusion matrix, false-operational numerator and denominator, paired organization-cluster bootstrap intervals, and a false-operational audit queue. No operational predictions yields a null false-operational rate. Fewer than two organizations yields no bootstrap interval. Small samples and absent classes still limit interpretation. Confidence intervals are descriptive, not a substitute for adequate sample size.
+Outputs include an evidence-age gate analysis that scores rule-following and stage judgment separately, fixed four-class macro-F1, accuracy, macro-F1 over observed labels, per-class precision/recall/support, a confusion matrix, false-operational numerator and denominator, paired organization-cluster bootstrap intervals, and a false-operational audit queue. No operational predictions yields a null false-operational rate. Fewer than two organizations yields no bootstrap interval. Small samples and absent classes still limit interpretation. Confidence intervals are descriptive, not a substitute for adequate sample size.
 
 Model predictions must cover all frozen records; gold labels cover exactly the selected split. Use `--split development` for explicitly development-only diagnostics. Evaluation refuses altered frozen files, duplicate/missing prediction IDs, invalid labels and unsupported quotation strings. Results save input hashes for traceability.
 

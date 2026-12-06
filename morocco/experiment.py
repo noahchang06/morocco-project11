@@ -5,7 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import random
-from .study import LABELS, baseline, metrics, read_jsonl, split, validate
+from .study import LABELS, baseline, evidence_age, metrics, read_jsonl, split, validate
 from .evidence import prepare
 from .evaluation import failure_metrics
 
@@ -168,6 +168,99 @@ def bootstrap(records, gold, methods, iterations=2000, seed=42):
             '95_percent_intervals': {k: interval(v) for k, v in samples.items()}}
 
 
+def evidence_age_analysis(records, gold, methods, iterations=2000, reasons=None):
+    """Separate the evidence-age decision from the stage judgment.
+
+    The four labels mix two questions: is the evidence recent enough to resolve
+    a stage, and which stage does it support. A method can lose points on the
+    first purely by not applying the outdated_years rule. This analysis applies
+    that rule in code (morocco.study.evidence_age) and reports three views:
+
+    unaided_on_gated_records     what each method did, by itself, with records
+                                 the code marks outdated
+    stage_classification_on_ungated_records
+                                 scores on the remaining records only
+    with_gate_applied            scores when the code's decision replaces each
+                                 method's label on the outdated records
+
+    The gate reads source dates only. The reference may legitimately disagree
+    with it, so reference_labels_of_gated_records and
+    reference_outdated_not_gated show how well it matches the reviewers.
+    The headline comparison in "metrics" is never altered by this analysis.
+    """
+    by_id = {r['record_id']: r for r in records}
+    status = {key: evidence_age(by_id[key])['status'] for key in gold}
+    gated_ids = sorted(key for key in gold if status[key] == 'outdated')
+    open_ids = sorted(key for key in gold if status[key] != 'outdated')
+    insufficient = LABELS[3]
+    result = {
+        'policy': 'A record is gated only when every excerpt has an exact source date and the newest is more '
+                  'than outdated_years before as_of_date. Missing dates are unknown and never gate a record.',
+        'gate': {
+            'counts': {name: sum(value == name for value in status.values())
+                       for name in ('outdated', 'current', 'undetermined')},
+            'outdated_record_ids': gated_ids,
+            'reference_labels_of_gated_records': {label: sum(gold[key] == label for key in gated_ids)
+                                                  for label in LABELS},
+        },
+        'unaided_on_gated_records': {
+            name: {'n': len(gated_ids),
+                   'labelled_insufficiently_supported': sum(pred[key] == insufficient for key in gated_ids),
+                   'assigned_a_stage': sum(pred[key] is not None and pred[key] != insufficient for key in gated_ids),
+                   'response_failures': sum(pred[key] is None for key in gated_ids)}
+            for name, pred in methods.items()},
+    }
+    if reasons is not None:
+        # Reference says outdated but the dates could not establish it in code.
+        result['gate']['reference_outdated_not_gated'] = sorted(
+            key for key in open_ids if reasons.get(key) == 'outdated')
+    if open_ids:
+        open_gold = {key: gold[key] for key in open_ids}
+        result['stage_classification_on_ungated_records'] = {
+            name: failure_metrics(open_gold, {key: pred[key] for key in open_ids})
+            for name, pred in methods.items()}
+    else:
+        result['stage_classification_on_ungated_records'] = {'status': 'unavailable: every record is gated'}
+    # A gated pipeline would not consult the model for these records, so a
+    # logged response failure on a gated record does not count against it here.
+    gated_methods = {name: {key: insufficient if status[key] == 'outdated' else pred[key] for key in gold}
+                     for name, pred in methods.items()}
+    result['with_gate_applied'] = {
+        'metrics': {name: failure_metrics(gold, pred) for name, pred in gated_methods.items()},
+        'bootstrap': bootstrap([by_id[key] for key in gold], gold, gated_methods, iterations)}
+    return result
+
+
+def evidence_age_report(analysis, methods):
+    """Markdown section for report.md."""
+    gate, gated = analysis['gate'], analysis['with_gate_applied']['metrics']
+    counts = gate['counts']
+    lines = ['', '## Evidence-age gate analysis', '',
+             'Descriptive. The headline table above is unchanged. Here the outdated_years rule is applied in code, '
+             'so that following that instruction and judging the stage are scored separately. '
+             + analysis['policy'], '',
+             f"Gate decisions: {counts['outdated']} outdated, {counts['current']} current, {counts['undetermined']} undetermined.",
+             'Reference labels of the gated records: '
+             + ', '.join(f'{label} {count}' for label, count in gate['reference_labels_of_gated_records'].items()) + '.']
+    if 'reference_outdated_not_gated' in gate:
+        lines.append(f"Reference reason `outdated` on records the gate left open: {len(gate['reference_outdated_not_gated'])}.")
+    open_scores = analysis['stage_classification_on_ungated_records']
+    lines.extend(['', '| Method | Gated records labelled insufficiently supported unaided | Macro-F1 on ungated records | Accuracy on ungated records | Macro-F1 with gate applied | Accuracy with gate applied |',
+                  '|---|---:|---:|---:|---:|---:|'])
+    for name in methods:
+        unaided = analysis['unaided_on_gated_records'][name]
+        if 'status' in open_scores:
+            open_f1 = open_accuracy = 'n/a'
+        else:
+            open_f1 = f"{open_scores[name]['macro_f1']:.4f}"
+            open_accuracy = f"{open_scores[name]['accuracy']:.4f}"
+        lines.append(f"| {name} | {unaided['labelled_insufficiently_supported']}/{unaided['n']} | {open_f1} | {open_accuracy} | "
+                     f"{gated[name]['macro_f1']:.4f} | {gated[name]['accuracy']:.4f} |")
+    lines.extend(['', 'Macro-F1 on a subset uses the same fixed four-label average, so a subset in which a label never '
+                  'occurs scores lower for that reason alone; results.json also holds the observed-label average.'])
+    return lines
+
+
 def evaluate(directory, predictions_path, gold_path, output, subset='test', iterations=2000, failures_path=None):
     directory = Path(directory)
     verify(directory)
@@ -209,6 +302,9 @@ def evaluate(directory, predictions_path, gold_path, output, subset='test', iter
               'response_failures': list(failures.values()),
               'failure_policy': 'Logged failures count as false negatives for their gold class, not as a fifth deployment label. Fixed four-class macro-F1 uses the full selected cohort; invalid_output is an audit column only.',
               'quotation_validation': 'all accepted model quotations pass exact substring checks; failed responses are separate; semantic support requires human review'}
+    reasons = {k: v.get('reason_code') for k, v in gold_rows.items()}
+    result['evidence_age_analysis'] = evidence_age_analysis(
+        selected, gold, methods, iterations, reasons if any(reasons.values()) else None)
     audits = [{'record_id': key, 'method': method, 'gold': gold[key], 'prediction': value,
                'semantic_support_review': None, 'notes': ''}
               for method, pred in methods.items() for key, value in pred.items() if value == 'operational' and gold[key] != value]
@@ -235,6 +331,7 @@ def evaluate(directory, predictions_path, gold_path, output, subset='test', iter
         report.extend(['', '| Class | Precision | Recall | F1 | Support |', '|---|---:|---:|---:|---:|'])
         for label, s in score['per_label'].items():
             report.append(f"| {label} | {s['precision']:.4f} | {s['recall']:.4f} | {s['f1']:.4f} | {s['support']} |")
+    report.extend(evidence_age_report(result['evidence_age_analysis'], methods))
     report.extend(['', 'Quotation checks establish exact provenance only. Review false-operational errors and semantic support manually. Bootstrap intervals and artifact hashes are in the JSON outputs.', ''])
     (output / 'report.md').write_text('\n'.join(report), encoding='utf-8')
     write_jsonl(output / 'false_operational_audit.jsonl', audits)

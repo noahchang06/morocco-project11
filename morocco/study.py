@@ -47,22 +47,51 @@ def split(records, seed='morocco-pilot-1', test_fraction=.25):
     return {r['record_id']: ('test' if int(hashlib.sha256((seed + ':' + r['organization_id']).encode()).hexdigest(), 16) / 2**256 < test_fraction else 'development') for r in records}
 
 
+def evidence_age(record):
+    """Deterministic evidence-age check on one frozen packet.
+
+    The rule baseline and the evaluator both call this, so there is a single
+    definition of the cutoff arithmetic.
+
+    outdated:      every excerpt has an exact source date and the newest one
+                   is more than outdated_years before as_of_date.
+    current:       at least one exact source date falls inside the window.
+    undetermined:  no as-of date, or a date is missing and no known date is
+                   inside the window. A missing date is unknown, never old.
+
+    A source dated exactly on the threshold is inside the window.
+    """
+    evidence = record['evidence']
+    result = {'status': 'undetermined', 'threshold': None, 'newest_source_date': None,
+              'dated_excerpts': 0, 'excerpts': len(evidence)}
+    dates = [date.fromisoformat(e['source_date']) for e in evidence if e.get('source_date')]
+    result['dated_excerpts'] = len(dates)
+    if dates:
+        result['newest_source_date'] = max(dates).isoformat()
+    if not record.get('as_of_date'):
+        return result
+    cutoff = date.fromisoformat(record['as_of_date'])
+    year = cutoff.year - record.get('outdated_years', 2)
+    try:
+        threshold = cutoff.replace(year=year)
+    except ValueError:  # leap day
+        threshold = cutoff.replace(year=year, day=28)
+    result['threshold'] = threshold.isoformat()
+    if dates and max(dates) >= threshold:
+        result['status'] = 'current'
+    elif dates and len(dates) == len(evidence):
+        result['status'] = 'outdated'
+    return result
+
+
 def baseline(record):
     matches = []
     negated = False
     evidence = record['evidence']
-    if record.get('as_of_date'):
-        cutoff = date.fromisoformat(record['as_of_date'])
-        year = cutoff.year - record.get('outdated_years', 2)
-        try:
-            threshold = cutoff.replace(year=year)
-        except ValueError:  # leap day
-            threshold = cutoff.replace(year=year, day=28)
-        dates = [date.fromisoformat(e['source_date']) for e in evidence if e.get('source_date')]
-        if len(dates) == len(evidence) and max(dates) < threshold:
-            return {'record_id': record['record_id'], 'label': 'insufficiently_supported',
-                    'quote': '', 'evidence_index': None, 'reason_code': 'outdated',
-                    'rule_version': RULE_VERSION, 'reason': 'all supplied sources predate the frozen recency threshold'}
+    if evidence_age(record)['status'] == 'outdated':
+        return {'record_id': record['record_id'], 'label': 'insufficiently_supported',
+                'quote': '', 'evidence_index': None, 'reason_code': 'outdated',
+                'rule_version': RULE_VERSION, 'reason': 'all supplied sources predate the frozen recency threshold'}
     for index, item in enumerate(evidence):
         for sentence in re.split(r'(?<=[.!?])\s+', item.get('context', item['quote'])):
             # PDF line wraps are not sentence boundaries. Match normalized spaces
