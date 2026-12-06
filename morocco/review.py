@@ -1,4 +1,5 @@
 """Build offline evidence collection or prediction-free reviewer packets."""
+
 import argparse
 import json
 from pathlib import Path
@@ -7,22 +8,29 @@ from .evidence import prepare
 
 
 def build(processed, output, records=None, as_of_date=None, outdated_years=2):
-    pages=read_jsonl(Path(processed)/'pages.jsonl')
+    pages = read_jsonl(Path(processed) / 'pages.jsonl')
     if records is not None:
-        dates={r.get('as_of_date') for r in records if r.get('as_of_date')}
-        if len(dates)>1:
+        dates = {r.get('as_of_date') for r in records if r.get('as_of_date')}
+        if len(dates) > 1:
             raise ValueError('Reviewer records contain inconsistent evidence cutoffs')
-        cutoff=as_of_date or next(iter(dates),None)
-        data=prepare(records,pages,cutoff,outdated_years)
-        mode='labels'
+        cutoff = as_of_date or next(iter(dates), None)
+        data = prepare(records, pages, cutoff, outdated_years)
+        mode = 'labels'
     else:
-        rows=read_jsonl(Path(processed)/'inventory.jsonl')
-        data=[{'title':r['path'],'pages':[p for p in pages if p['document_id']==r['document_id']]} for r in rows if 'document_id' in r]
-        mode='evidence'
-    payload=json.dumps(data,ensure_ascii=True).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
-    Path(output).write_text(HTML.replace('__MODE__',json.dumps(mode)).replace('__DATA__',payload),encoding='utf-8')
+        rows = read_jsonl(Path(processed) / 'inventory.jsonl')
+        data = [
+            {'title': r['path'], 'pages': [p for p in pages if p['document_id'] == r['document_id']]}
+            for r in rows
+            if 'document_id' in r
+        ]
+        mode = 'evidence'
+    payload = (
+        json.dumps(data, ensure_ascii=True).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
+    )
+    Path(output).write_text(HTML.replace('__MODE__', json.dumps(mode)).replace('__DATA__', payload), encoding='utf-8')
 
-HTML=r'''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Morocco evidence review</title>
+
+HTML = r"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Morocco evidence review</title>
 <style>body{font:16px system-ui;max-width:1050px;margin:30px auto;padding:20px;background:#f3f6f7;color:#193342}section{background:white;padding:20px;border-radius:12px;margin:20px 0}input,select,textarea,button{font:inherit;padding:9px;margin:5px;max-width:95%}label{display:block}button{background:#17516a;color:white;border:0;border-radius:6px;cursor:pointer}#text{white-space:pre-wrap;max-height:450px;overflow:auto;background:#eef3f5;padding:18px}#text pre{white-space:pre-wrap;font:inherit}#status{color:#8b3300}textarea{width:90%}</style>
 <h1>Morocco deployment review</h1><p id="intro"></p><p>Offline tool. Export before closing or reloading: work is held in memory, with no automatic save.</p>
 <section><input id="filter" placeholder="Filter documents"><select id="item"></select><div id="paging"><button id="prev">Previous page</button><span id="num"></span><button id="next">Next page</button></div><div id="text" dir="auto"></div><button id="capture">Use selected passage</button><p id="selection"></p></section>
@@ -84,9 +92,14 @@ $('delete-record').onclick=()=>{const id=$('saved-record').value;if(!saved[id]||
 $('delete-evidence').onclick=()=>{const id=$('saved-record').value,r=saved[id],i=Number($('saved-evidence').value);if(!r||!r.evidence[i])return;if(r.evidence.length===1)return status('A record needs evidence. Delete the record instead.');if(!confirm('Delete this evidence passage?'))return;r.evidence.splice(i,1);refreshEvidence(Math.max(0,i-1));loadEvidence();status('Deleted evidence passage.')};
 $('export').onclick=()=>{if(!Object.keys(saved).length)return status('Nothing saved.');const u=URL.createObjectURL(new Blob([Object.values(saved).map(x=>JSON.stringify(x)).join('\n')+'\n'],{type:'application/x-ndjson'}));const a=document.createElement('a');a.href=u;a.download=mode==='evidence'?'records.jsonl':'reviewer-labels.jsonl';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
 $('resume').onchange=async()=>{try{const rows=(await $('resume').files[0].text()).split(/\r?\n/).filter(x=>x.trim()).map(JSON.parse),next={};for(const r of rows){if(!r.record_id||next[r.record_id])throw Error('Missing or duplicate ID');if(mode==='evidence'&&(!Array.isArray(r.evidence)||!r.evidence.length))throw Error('Expected evidence records');if(mode==='labels'){const error=labelError(r);if(error)throw Error(error);if(Object.values(next).some(x=>x.reviewer_id!==r.reviewer_id))throw Error('Use one reviewer per export.');}next[r.record_id]=r;}saved=next;if(mode==='labels'&&rows.length){$('reviewer').value=rows[0].reviewer_id;$('guide').value=rows[0].annotation_guide_version;}show();refreshSaved();if(mode==='evidence'&&Object.keys(saved).length)loadRecord();status('Imported.')}catch(e){status('Import failed: '+e.message)}finally{$('resume').value=''}};refresh();refreshSaved();
-</script></html>'''
+</script></html>"""
 
-if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--processed',default='data/processed');p.add_argument('--records');p.add_argument('--output',required=True)
-    p.add_argument('--as-of-date');p.add_argument('--outdated-years',type=int,default=2)
-    a=p.parse_args();build(a.processed,a.output,read_jsonl(a.records) if a.records else None,a.as_of_date,a.outdated_years)
+if __name__ == '__main__':
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--processed', default='data/processed')
+    p.add_argument('--records')
+    p.add_argument('--output', required=True)
+    p.add_argument('--as-of-date')
+    p.add_argument('--outdated-years', type=int, default=2)
+    a = p.parse_args()
+    build(a.processed, a.output, read_jsonl(a.records) if a.records else None, a.as_of_date, a.outdated_years)

@@ -1,4 +1,5 @@
 """Validated human evidence bundles and a development-only bilingual baseline."""
+
 import argparse
 import hashlib
 import json
@@ -13,7 +14,7 @@ CUES = {
     'pilot': r'\b(pilot|piloting|trial|testing|pilote|expérimentation|en test)\b',
     'announced': r'\b(plans to|will deploy|will launch|intend(?:s|ed)? to|planned|launched|unveiled|prévoit|prévu|prévue|sera déployé|sera déployée|projet de|lancement|a annoncé)\b',
 }
-NEGATION = r"\b(not|never|no longer|pas|jamais|aucun|aucune|sans)\b"
+NEGATION = r'\b(not|never|no longer|pas|jamais|aucun|aucune|sans)\b'
 FUTURE = r'\b(will|plans? to|planned|intended to|prévoit|prévu|prévue|sera|va déployer)\b'
 
 
@@ -34,17 +35,30 @@ def validate(records, pages):
         for item in record['evidence']:
             text = lookup.get((item['document_id'], item['page']))
             start, end = item['start'], item['end']
-            if text is None or not isinstance(start, int) or not isinstance(end, int) or not 0 <= start < end <= len(text):
+            if (
+                text is None
+                or not isinstance(start, int)
+                or not isinstance(end, int)
+                or not 0 <= start < end <= len(text)
+            ):
                 raise ValueError('Invalid evidence location')
             if not item['quote'].strip() or text[start:end] != item['quote']:
                 raise ValueError('Quotation does not match preserved page text')
 
 
-def split(records, seed='morocco-pilot-1', test_fraction=.25):
+def split(records, seed='morocco-pilot-1', test_fraction=0.25):
     """Stable organization grouping; normalize aliases before use. No class balancing."""
     if not 0 < test_fraction < 1:
         raise ValueError('test_fraction must be between 0 and 1')
-    return {r['record_id']: ('test' if int(hashlib.sha256((seed + ':' + r['organization_id']).encode()).hexdigest(), 16) / 2**256 < test_fraction else 'development') for r in records}
+    return {
+        r['record_id']: (
+            'test'
+            if int(hashlib.sha256((seed + ':' + r['organization_id']).encode()).hexdigest(), 16) / 2**256
+            < test_fraction
+            else 'development'
+        )
+        for r in records
+    }
 
 
 def evidence_age(record):
@@ -62,8 +76,13 @@ def evidence_age(record):
     A source dated exactly on the threshold is inside the window.
     """
     evidence = record['evidence']
-    result = {'status': 'undetermined', 'threshold': None, 'newest_source_date': None,
-              'dated_excerpts': 0, 'excerpts': len(evidence)}
+    result = {
+        'status': 'undetermined',
+        'threshold': None,
+        'newest_source_date': None,
+        'dated_excerpts': 0,
+        'excerpts': len(evidence),
+    }
     dates = [date.fromisoformat(e['source_date']) for e in evidence if e.get('source_date')]
     result['dated_excerpts'] = len(dates)
     if dates:
@@ -89,9 +108,15 @@ def baseline(record):
     negated = False
     evidence = record['evidence']
     if evidence_age(record)['status'] == 'outdated':
-        return {'record_id': record['record_id'], 'label': 'insufficiently_supported',
-                'quote': '', 'evidence_index': None, 'reason_code': 'outdated',
-                'rule_version': RULE_VERSION, 'reason': 'all supplied sources predate the frozen recency threshold'}
+        return {
+            'record_id': record['record_id'],
+            'label': 'insufficiently_supported',
+            'quote': '',
+            'evidence_index': None,
+            'reason_code': 'outdated',
+            'rule_version': RULE_VERSION,
+            'reason': 'all supplied sources predate the frozen recency threshold',
+        }
     for index, item in enumerate(evidence):
         for sentence in re.split(r'(?<=[.!?])\s+', item.get('context', item['quote'])):
             # PDF line wraps are not sentence boundaries. Match normalized spaces
@@ -108,9 +133,15 @@ def baseline(record):
     # Conservative abstention on mixed temporal stages; this draft does not resolve chronology.
     label = next(iter(labels)) if len(labels) == 1 and not negated else 'insufficiently_supported'
     quote, index = next(((text, index) for stage, text, index in matches if stage == label), ('', None))
-    return {'record_id': record['record_id'], 'label': label, 'quote': quote,
-            'evidence_index': index, 'reason_code': 'ambiguous' if label == 'insufficiently_supported' else None,
-            'rule_version': RULE_VERSION, 'reason': 'unique unnegated cue' if quote else 'absent, negated, or conflicting cues'}
+    return {
+        'record_id': record['record_id'],
+        'label': label,
+        'quote': quote,
+        'evidence_index': index,
+        'reason_code': 'ambiguous' if label == 'insufficiently_supported' else None,
+        'rule_version': RULE_VERSION,
+        'reason': 'unique unnegated cue' if quote else 'absent, negated, or conflicting cues',
+    }
 
 
 def scores(matrix):
@@ -133,22 +164,30 @@ def scores(matrix):
         tp = matrix[i][i]
         actual = sum(matrix[i])
         predicted = sum(row[i] for row in matrix)
-        per_label[label] = {'precision': tp / predicted if predicted else 0,
-                            'recall': tp / actual if actual else 0,
-                            'f1': 2 * tp / (actual + predicted) if actual + predicted else 0,
-                            'support': actual}
-    observed = [label for i, label in enumerate(LABELS)
-                if sum(matrix[i]) + sum(row[i] for row in matrix)]
+        per_label[label] = {
+            'precision': tp / predicted if predicted else 0,
+            'recall': tp / actual if actual else 0,
+            'f1': 2 * tp / (actual + predicted) if actual + predicted else 0,
+            'support': actual,
+        }
+    observed = [label for i, label in enumerate(LABELS) if sum(matrix[i]) + sum(row[i] for row in matrix)]
     op_count = sum(row[0] for row in matrix)
     false_op = op_count - matrix[0][0]
-    return {'n': n, 'macro_f1': sum(s['f1'] for s in per_label.values()) / len(LABELS),
-            'macro_f1_observed_labels': (sum(per_label[label]['f1'] for label in observed) / len(observed)
-                                         if observed else None),
-            'observed_labels': observed,
-            'accuracy': sum(matrix[i][i] for i in range(len(LABELS))) / n if n else None,
-            'per_label': per_label, 'labels': LABELS, 'confusion_matrix': matrix,
-            'false_operational_numerator': false_op, 'operational_prediction_denominator': op_count,
-            'false_operational_rate': false_op / op_count if op_count else None}
+    return {
+        'n': n,
+        'macro_f1': sum(s['f1'] for s in per_label.values()) / len(LABELS),
+        'macro_f1_observed_labels': (
+            sum(per_label[label]['f1'] for label in observed) / len(observed) if observed else None
+        ),
+        'observed_labels': observed,
+        'accuracy': sum(matrix[i][i] for i in range(len(LABELS))) / n if n else None,
+        'per_label': per_label,
+        'labels': LABELS,
+        'confusion_matrix': matrix,
+        'false_operational_numerator': false_op,
+        'operational_prediction_denominator': op_count,
+        'false_operational_rate': false_op / op_count if op_count else None,
+    }
 
 
 def metrics(gold, predictions):
@@ -173,7 +212,9 @@ def main():
     output = Path(args.output)
     output.mkdir(parents=True, exist_ok=True)
     (output / 'splits.json').write_text(json.dumps(split(records), indent=2), encoding='utf-8')
-    (output / 'rule_predictions.jsonl').write_text(''.join(json.dumps(baseline(r), ensure_ascii=False) + '\n' for r in records), encoding='utf-8')
+    (output / 'rule_predictions.jsonl').write_text(
+        ''.join(json.dumps(baseline(r), ensure_ascii=False) + '\n' for r in records), encoding='utf-8'
+    )
     print(f'Validated {len(records)} records; wrote draft predictions and organization splits.')
 
 

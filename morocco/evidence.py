@@ -1,11 +1,31 @@
 """One label-free, source-verified evidence packet for both classifiers."""
+
 from datetime import date
 from .study import validate
 
-RECORD_FIELDS = ('record_id', 'organization_id', 'organization', 'use_case',
-                 'moroccan_location', 'sector', 'partner', 'organization_origin', 'ownership')
-EVIDENCE_FIELDS = ('document_id', 'page', 'start', 'end', 'quote', 'source_date',
-                   'source_type', 'source_url', 'language', 'original_verified')
+RECORD_FIELDS = (
+    'record_id',
+    'organization_id',
+    'organization',
+    'use_case',
+    'moroccan_location',
+    'sector',
+    'partner',
+    'organization_origin',
+    'ownership',
+)
+EVIDENCE_FIELDS = (
+    'document_id',
+    'page',
+    'start',
+    'end',
+    'quote',
+    'source_date',
+    'source_type',
+    'source_url',
+    'language',
+    'original_verified',
+)
 
 
 def prepare(records, pages, as_of_date=None, outdated_years=2):
@@ -26,8 +46,11 @@ def prepare(records, pages, as_of_date=None, outdated_years=2):
         for item in record['evidence']:
             page = lookup[item['document_id'], item['page']]
             start, end = item.get('context_start', 0), item.get('context_end', len(page))
-            if (type(start) is not int or type(end) is not int or
-                    not 0 <= start <= item['start'] < item['end'] <= end <= len(page)):
+            if (
+                type(start) is not int
+                or type(end) is not int
+                or not 0 <= start <= item['start'] < item['end'] <= end <= len(page)
+            ):
                 raise ValueError('Context must contain the exact quotation: ' + record['record_id'])
             source_date = item.get('source_date')
             if source_date:
@@ -35,8 +58,14 @@ def prepare(records, pages, as_of_date=None, outdated_years=2):
                 if cutoff and published > cutoff:
                     raise ValueError('Source after evidence cutoff: ' + record['record_id'])
             evidence = {k: item.get(k) for k in EVIDENCE_FIELDS}
-            evidence.update(context=page[start:end], context_start=start, context_end=end,
-                            context_scope='reviewed_passage' if 'context_start' in item or 'context_end' in item else 'full_source_page')
+            evidence.update(
+                context=page[start:end],
+                context_start=start,
+                context_end=end,
+                context_scope='reviewed_passage'
+                if 'context_start' in item or 'context_end' in item
+                else 'full_source_page',
+            )
             row['evidence'].append(evidence)
         clean.append(row)
     return clean

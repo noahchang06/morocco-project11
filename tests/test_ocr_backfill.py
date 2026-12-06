@@ -23,10 +23,11 @@ class OcrBackfillTests(unittest.TestCase):
             pdf.save(sources / 'English/source.pdf')
             pdf.save(sources / 'Arabic/source.pdf')
             pdf.close()
-            inventory = [{'document_id': 'en', 'path': 'English/source.pdf'},
-                         {'document_id': 'ar', 'path': 'Arabic/source.pdf'}]
-            pages = [{'document_id': 'en', 'page': 1, 'text': ''},
-                     {'document_id': 'ar', 'page': 1, 'text': ''}]
+            inventory = [
+                {'document_id': 'en', 'path': 'English/source.pdf'},
+                {'document_id': 'ar', 'path': 'Arabic/source.pdf'},
+            ]
+            pages = [{'document_id': 'en', 'page': 1, 'text': ''}, {'document_id': 'ar', 'page': 1, 'text': ''}]
             for name, rows in [('inventory', inventory), ('pages', pages)]:
                 (canonical / (name + '.jsonl')).write_text(''.join(json.dumps(r) + '\n' for r in rows))
             original = (canonical / 'pages.jsonl').read_bytes()
@@ -37,8 +38,10 @@ class OcrBackfillTests(unittest.TestCase):
                 target.with_suffix('.txt').write_text('Recovered synthetic words')
                 target.with_suffix('.tsv').write_text('conf\ttext\n95\tRecovered\n90\tsynthetic\n')
 
-            with patch('morocco.ocr_backfill.subprocess.check_output', return_value='synthetic OCR\n'), \
-                    patch('morocco.ocr_backfill.subprocess.run', side_effect=recognize) as recognize_call:
+            with (
+                patch('morocco.ocr_backfill.subprocess.check_output', return_value='synthetic OCR\n'),
+                patch('morocco.ocr_backfill.subprocess.run', side_effect=recognize) as recognize_call,
+            ):
                 summary = backfill(canonical, sources, root / 'result', models, workers=1)
                 self.assertEqual(summary['attempted'], 1)
                 self.assertEqual(summary['text_recovered'], 1)

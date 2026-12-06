@@ -1,4 +1,5 @@
 """Local ingestion; never uploads documents or calls a model."""
+
 import argparse
 import hashlib
 import json
@@ -28,6 +29,7 @@ EXTRACTORS = ('pypdf', 'pymupdf')
 def extractor_version(extractor):
     """Installed version of the chosen PDF library, or None when it is absent."""
     from importlib.metadata import PackageNotFoundError, version
+
     try:
         return version('PyMuPDF' if extractor == 'pymupdf' else 'pypdf')
     except PackageNotFoundError:
@@ -74,10 +76,17 @@ def ingest(source, output, size=1800, overlap=200, extractor='pypdf'):
         if not path.is_file() or path.is_symlink():
             continue
         relative = str(path.relative_to(source))
-        row = {'path': relative, 'title': path.stem, 'language': None,
-               'issuer': None, 'publication_date': None, 'source_url': None,
-               'geographic_scope': None, 'document_type': None,
-               'translation_group': None}
+        row = {
+            'path': relative,
+            'title': path.stem,
+            'language': None,
+            'issuer': None,
+            'publication_date': None,
+            'source_url': None,
+            'geographic_scope': None,
+            'document_type': None,
+            'translation_group': None,
+        }
         inventory.append(row)
         if path.suffix.lower() not in {'.pdf', '.txt', '.md'}:
             row['status'] = 'unsupported'
@@ -89,30 +98,49 @@ def ingest(source, output, size=1800, overlap=200, extractor='pypdf'):
                 row.update(status='duplicate', duplicate_of=seen[sha])
                 continue
             pages = read_pages(path, extractor)
-            row.update(status='extracted', page_count=len(pages),
-                       empty_pages=[i for i, text in enumerate(pages, 1) if not text.strip()])
+            row.update(
+                status='extracted',
+                page_count=len(pages),
+                empty_pages=[i for i, text in enumerate(pages, 1) if not text.strip()],
+            )
             if row['empty_pages']:
                 row['status'] = 'needs_review'
             seen[sha] = relative
             for page_number, text in enumerate(pages, 1):
                 pages_out.append({'document_id': sha, 'page': page_number, 'text': text})
                 for start, end, passage in chunks(text, size, overlap):
-                    passages.append({'chunk_id': digest(f'{sha}:{page_number}:{start}:{end}:{passage}'.encode()),
-                                     'document_id': sha, 'source_path': relative,
-                                     'page': page_number, 'start': start, 'end': end, 'text': passage})
+                    passages.append(
+                        {
+                            'chunk_id': digest(f'{sha}:{page_number}:{start}:{end}:{passage}'.encode()),
+                            'document_id': sha,
+                            'source_path': relative,
+                            'page': page_number,
+                            'start': start,
+                            'end': end,
+                            'text': passage,
+                        }
+                    )
         except Exception as exc:
             row.update(status='error', error=f'{type(exc).__name__}: {exc}')
     output.mkdir(parents=True, exist_ok=True)
     for name, rows in [('inventory', inventory), ('pages', pages_out), ('chunks', passages)]:
-        (output / f'{name}.jsonl').write_text(''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in rows), encoding='utf-8')
-    report = {'files': len(inventory), 'unique_documents': len(seen),
-              'pages': len(pages_out), 'chunks': len(passages),
-              'duplicates': sum(r['status'] == 'duplicate' for r in inventory),
-              'errors': sum(r['status'] == 'error' for r in inventory),
-              'needs_review': sum(r['status'] == 'needs_review' for r in inventory),
-              'chunk_characters': size, 'overlap_characters': overlap,
-              'pdf_extractor': extractor, 'pdf_extractor_version': extractor_version(extractor),
-              'corpus_fingerprint': digest(json.dumps(passages, sort_keys=True, ensure_ascii=False).encode())}
+        (output / f'{name}.jsonl').write_text(
+            ''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in rows), encoding='utf-8'
+        )
+    report = {
+        'files': len(inventory),
+        'unique_documents': len(seen),
+        'pages': len(pages_out),
+        'chunks': len(passages),
+        'duplicates': sum(r['status'] == 'duplicate' for r in inventory),
+        'errors': sum(r['status'] == 'error' for r in inventory),
+        'needs_review': sum(r['status'] == 'needs_review' for r in inventory),
+        'chunk_characters': size,
+        'overlap_characters': overlap,
+        'pdf_extractor': extractor,
+        'pdf_extractor_version': extractor_version(extractor),
+        'corpus_fingerprint': digest(json.dumps(passages, sort_keys=True, ensure_ascii=False).encode()),
+    }
     (output / 'report.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     return report
 
@@ -123,8 +151,12 @@ def main():
     parser.add_argument('--output', type=Path, default=Path('data/processed'))
     parser.add_argument('--size', type=int, default=1800)
     parser.add_argument('--overlap', type=int, default=200)
-    parser.add_argument('--extractor', choices=EXTRACTORS, default='pypdf',
-                        help='PDF text library. pypdf produced the recorded corpus; changing it changes offsets.')
+    parser.add_argument(
+        '--extractor',
+        choices=EXTRACTORS,
+        default='pypdf',
+        help='PDF text library. pypdf produced the recorded corpus; changing it changes offsets.',
+    )
     args = parser.parse_args()
     report = ingest(args.source, args.output, args.size, args.overlap, args.extractor)
     print(json.dumps(report, indent=2))

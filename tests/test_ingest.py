@@ -59,6 +59,7 @@ class IngestionTests(unittest.TestCase):
     def test_default_pdf_extraction_does_not_import_pymupdf(self):
         from unittest.mock import MagicMock
         from morocco.ingest import read_pages
+
         try:
             import pypdf  # noqa: F401
         except ImportError:
@@ -66,8 +67,10 @@ class IngestionTests(unittest.TestCase):
         page = MagicMock()
         page.extract_text.return_value = 'pypdf text'
         # None in sys.modules makes any "import pymupdf" fail, as if it were absent.
-        with patch.dict('sys.modules', {'pymupdf': None}), \
-                patch('pypdf.PdfReader', return_value=MagicMock(pages=[page])):
+        with (
+            patch.dict('sys.modules', {'pymupdf': None}),
+            patch('pypdf.PdfReader', return_value=MagicMock(pages=[page])),
+        ):
             self.assertEqual(read_pages(Path('any.pdf')), ['pypdf text'])
             with self.assertRaises(RuntimeError):
                 read_pages(Path('any.pdf'), 'pymupdf')

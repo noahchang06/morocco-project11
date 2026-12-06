@@ -21,10 +21,8 @@ class PilotTests(unittest.TestCase):
             for index, (name, _, _) in enumerate(SELECTION):
                 stored_name = unicodedata.normalize('NFC', name)
                 document_id = f'doc-{index}'
-                rows.append({'path': stored_name, 'document_id': document_id,
-                             'empty_pages': []})
-                pages.append({'document_id': document_id, 'page': 1,
-                              'text': 'Meaningful extracted source text. ' * 4})
+                rows.append({'path': stored_name, 'document_id': document_id, 'empty_pages': []})
+                pages.append({'document_id': document_id, 'page': 1, 'text': 'Meaningful extracted source text. ' * 4})
             write_jsonl(processed / 'inventory.jsonl', rows)
             write_jsonl(processed / 'pages.jsonl', pages)
 

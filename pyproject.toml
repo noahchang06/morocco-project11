@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "morocco-project11"
+version = "0.1.0"
+description = "Evidence review and deployment-stage classification pipeline for AI applications in Morocco"
+readme = "README.md"
+requires-python = ">=3.10"
+# Keep in step with requirements.txt: pypdf produced the recorded corpus.
+dependencies = ["pypdf==6.10.0"]
+
+[project.optional-dependencies]
+# Only for morocco.ocr_backfill; also needs a local Tesseract binary.
+ocr = ["PyMuPDF"]
+dev = ["ruff==0.16.9"]
+
+[tool.setuptools]
+packages = ["morocco"]
+
+[tool.setuptools.package-data]
+morocco = ["review_template.html"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.format]
+quote-style = "single"
+# Do not reformat these two modules. Each stores a SHA-256 of its own source in
+# the runs it produces (runner_sha256, implementation_sha256) and refuses to
+# resume a run made by different bytes, so even a whitespace change would
+# strand archived runs. The public pilot scripts keep their own style.
+exclude = ["morocco/run_model.py", "morocco/ocr_backfill.py", "docs/pilot/*.py"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.ruff.lint.per-file-ignores]
+# Same reason as the format exclusion: these files must stay byte-identical.
+"morocco/run_model.py" = ["E", "F"]
+"morocco/ocr_backfill.py" = ["E", "F"]
