@@ -53,8 +53,17 @@ def complete(directory, output, subset='test', transport=None):
     if not (output / 'identity.json').is_file() or json.loads((output / 'identity.json').read_text()) != identity:
         raise ValueError('Existing run belongs to different frozen inputs/settings/original runner code')
     lock = output / '.running'
-    with lock.open('x'):
-        pass
+    try:
+        with lock.open('x'):
+            pass
+    except FileExistsError:
+        # The lock is removed when a run ends, including on an error, but not
+        # when the process is killed. Saved responses are unaffected either way.
+        raise ValueError(
+            f'{lock} exists: another run is writing to this directory, or an earlier run was killed '
+            'before it could remove its lock. If no run is active, delete that file and rerun; '
+            'every saved response is kept and none is requested again.'
+        ) from None
     try:
         (output / 'raw').mkdir(exist_ok=True)
         paths = {key: output / 'raw' / (hashlib.sha256(key.encode()).hexdigest() + '.json') for key in selected}

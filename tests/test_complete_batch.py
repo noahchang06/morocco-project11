@@ -168,6 +168,23 @@ class CompleteBatchTests(unittest.TestCase):
             self.assertEqual(calls, ['r1', 'r2', 'r3'])
             self.assertFalse((output / '.running').exists())
 
+    def test_leftover_lock_is_explained_and_nothing_is_requested(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            frozen, output = self.fixture(Path(tmp))
+            self.first_incomplete(frozen, output)
+            saved = sorted(path.name for path in (output / 'raw').iterdir())
+            # A killed process leaves its lock behind.
+            (output / '.running').touch()
+            calls = []
+            with self.assertRaisesRegex(ValueError, 'delete that file and rerun'):
+                complete(frozen, output, transport=lambda body: calls.append(body))
+            self.assertEqual(calls, [])
+            self.assertEqual(sorted(path.name for path in (output / 'raw').iterdir()), saved)
+            # The stale lock is the user's to remove; a refused run must not remove it.
+            self.assertTrue((output / '.running').exists())
+            (output / '.running').unlink()
+            self.assertEqual(complete(frozen, output, transport=self.response)['status'], 'completed_with_failures')
+
 
 if __name__ == '__main__':
     unittest.main()
