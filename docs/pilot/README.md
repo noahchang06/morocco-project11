@@ -20,6 +20,23 @@ The primary confusion matrices use the reference stage for rows. Each group of f
 | Announced | 0 | 0 | 0 | 3 | 0 | 1 | 2 | 0 |
 | Insufficiently supported | 0 | 0 | 0 | 6 | 0 | 1 | 3 | 2 |
 
+## What the score difference reflects
+
+The four labels combine two decisions: whether the evidence can resolve a stage at all, and which stage it supports. Splitting the 14 primary records by their reference label separates the two. All six references labelled insufficiently supported carry the reason `outdated`.
+
+| Method | Correct among 8 stage-resolved references | Correct among 6 insufficiently supported references | Correct overall |
+| --- | ---: | ---: | ---: |
+| Rules | 0 / 8 | 6 / 6 | 6 / 14 (42.9%) |
+| LLM | 5 / 8 | 2 / 6 | 7 / 14 (50.0%) |
+
+Because the rules returned insufficiently supported for every record, their predictions are identical, record by record, to always guessing the most frequent reference label. The rule score of 0.1500 is therefore also the majority-class floor for this sample, and all of it comes from the six outdated references. The public counts cannot show whether the rules reached that label through the evidence-age check or through the absence of a matching stage cue.
+
+The LLM assigned a stage to every stage-resolved reference and matched five of eight: all three operational cases, two of three announcements and neither pilot. It also assigned a stage to four of the six outdated references. Overall accuracy is close (six versus seven of 14); macro-F1 separates the methods because it weights the four stages equally and the rules never predict three of them.
+
+A record-level bootstrap of the saved predictions (10,000 resamples, seed 42) gives a 95% interval for macro-F1 of 0.09 to 0.21 for the rules and 0.21 to 0.62 for the LLM, and 0.04 to 0.50 for the difference. The intervals describe how unstable a 14-record score is. They treat the records as independent although two share an organization, and they cannot correct for reference labels that were finalized after the predictions had been inspected.
+
+A follow-up could apply the evidence-age rule in code for every method and score stage classification on its own, so that instruction-following and stage judgment are measured separately. That comparison has not been run.
+
 ## Review agreement and interpretation
 
 The two supplied review files contained stage labels for the same 14 records. Before adjudication, the reviews agreed on 11 stages (78.6%, unweighted Cohen's κ = 0.664). One initial review explicitly described its labels as AI-assisted and provisional. Xichen took responsibility for AI-assisted adjudication after the model outputs had been inspected. Adjudication could draw on fuller source material than either classifier received.
@@ -54,7 +71,7 @@ python3 docs/pilot/scorecard.py
 python3 -m unittest discover -s tests -v
 ```
 
-The [scorecard](scorecard.py) reads [aggregate counts](counts.json) and prints the classification scores for both cohorts, original review agreement and sector shares as JSON. The value `null` represents an undefined rate. Neither command requires an API key. The team retains the original record inputs, raw responses and review decisions in its November 9 review archive. The [November 8 checkpoint](../../PROGRESS_2026-11-08.md) covers a separate five-record exercise.
+The [scorecard](scorecard.py) reads [aggregate counts](counts.json) and prints, as JSON, the classification scores for both cohorts, a majority-class baseline, the split by reference group, bootstrap intervals, original review agreement and sector shares. The test suite checks the tables on this page against that output. The value `null` represents an undefined rate. Neither command requires an API key. The team retains the original record inputs, raw responses and review decisions in its November 9 review archive. The [November 8 checkpoint](../../PROGRESS_2026-11-08.md) covers a separate five-record exercise.
 
 Team members with the original ZIP can also reconstruct the published counts from the archived review entries, frozen predictions, reference labels and sectors. The verifier checks both SHA-256 manifests and compares every reconstructed cell with the public table.
 
