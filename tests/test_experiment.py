@@ -92,7 +92,8 @@ class ExperimentTests(unittest.TestCase):
             self.assertNotIn('SECRET_SCREENING', html)
             self.assertNotIn('SECRET_PREDICTION', html)
             self.assertNotIn('</script><script>bad()', html)
-            payload = re.search(r'const data=(.*?),mode=', html).group(1)
+            # Whitespace-tolerant: the page template is formatted, not minified.
+            payload = re.search(r'const data\s*=\s*(.*?),\s*mode\s*=', html, re.S).group(1)
             self.assertEqual(json.loads(payload), prepare(records, pages))
 
     @unittest.skipUnless(shutil.which('node'), 'Node is required to exercise the offline reviewer')
@@ -203,7 +204,7 @@ const setTimeout=callback=>callback();
             ):
                 self.assertIn('id="' + control + '"', html)
             self.assertIn('editingId', html)
-            self.assertIn("$('resume').value=''", html)
+            self.assertRegex(html, r"\$\('resume'\)\.value\s*=\s*''")
 
 
 if __name__ == '__main__':
