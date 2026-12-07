@@ -48,6 +48,12 @@ With the rule applied in code the LLM's macro-F1 rises from 0.4504 to 0.6310 and
 
 This is a post hoc reading of the same 14 development records, with reference labels finalized after the predictions had been inspected. It shows where points were lost. It is not an estimate of how either method would perform on new records.
 
+### What the classifiers could read
+
+Both methods received 18 quotations across the 15 records. Each quotation is 7 to 14 words long (median 12), and the `context` field held the same text, so neither classifier saw anything beyond the fragment. The reference labels were decided with access to fuller sources: their recorded rationales cite details, such as when a system entered service or where a trial took place, that do not appear in the quotations. For one of the two pilot references, the adjudication record states that the full source describes the trial and that the supplied excerpt omits that context.
+
+A stage that depends on text the classifiers never received cannot be recovered by any method, and a keyword rule has almost nothing to match in a 12-word fragment. The remaining stage errors, including both missed pilots and the rules abstaining on all eight records that were not outdated, therefore cannot be attributed to the pilot definition, the prompt or the cue list. They may simply reflect missing evidence. The [annotation protocol](../../protocol.md) asks for enough surrounding text to preserve negation and temporal meaning, and `morocco.evidence.prepare` supports a reviewed passage or the full page as context. A follow-up should supply that context to both methods before anyone revises the rules or the prompt.
+
 
 ## Review agreement and interpretation
 
@@ -83,7 +89,7 @@ python3 docs/pilot/scorecard.py
 python3 -m unittest discover -s tests -v
 ```
 
-The [scorecard](scorecard.py) reads [aggregate counts](counts.json) and prints, as JSON, the classification scores for both cohorts, a majority-class baseline, the split by reference group, scores with the evidence-age rule applied in code, bootstrap intervals, original review agreement and sector shares. The test suite checks the tables on this page against that output. The value `null` represents an undefined rate. Neither command requires an API key. The team retains the original record inputs, raw responses and review decisions in its November 9 review archive. The [November 8 checkpoint](../../PROGRESS_2026-11-08.md) covers a separate five-record exercise.
+The [scorecard](scorecard.py) reads [aggregate counts](counts.json) and prints, as JSON, the classification scores for both cohorts, a majority-class baseline, the split by reference group, scores with the evidence-age rule applied in code, bootstrap intervals, the length of the supplied quotations, original review agreement and sector shares. The test suite checks the tables on this page against that output. The value `null` represents an undefined rate. Neither command requires an API key. The team retains the original record inputs, raw responses and review decisions in its November 9 review archive. The [November 8 checkpoint](../../PROGRESS_2026-11-08.md) covers a separate five-record exercise.
 
 Team members with the original ZIP can also reconstruct the published counts from the archived review entries, frozen predictions, reference labels and sectors. The verifier checks both SHA-256 manifests, reruns the evidence-age check on the archived inputs, and compares every reconstructed cell with the public table.
 

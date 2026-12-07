@@ -229,6 +229,27 @@ def bootstrap(records, gold, methods, iterations=2000, seed=42):
     }
 
 
+def evidence_context_summary(records):
+    """How much source text each classifier could read.
+
+    A deployment stage is rarely decidable from a clause-length fragment. When
+    contexts are this short, low scores say more about the inputs than about
+    either classifier, and reference labels decided from fuller sources cannot
+    be recovered by any method. Compare these numbers with what reviewers read.
+    """
+    items = [item for record in records for item in record['evidence']]
+    words = sorted(len(item.get('context', item['quote']).split()) for item in items)
+    middle = len(words) // 2
+    median = words[middle] if len(words) % 2 else (words[middle - 1] + words[middle]) / 2
+    return {
+        'records': len(records),
+        'excerpts': len(items),
+        'context_words': {'min': words[0], 'median': median, 'max': words[-1]},
+        'context_identical_to_quote': sum(item.get('context', item['quote']) == item['quote'] for item in items),
+        'context_scope': dict(Counter(item.get('context_scope', 'unspecified') for item in items)),
+    }
+
+
 def evidence_age_analysis(records, gold, methods, iterations=2000, reasons=None):
     """Separate the evidence-age decision from the stage judgment.
 
@@ -401,6 +422,7 @@ def evaluate(directory, predictions_path, gold_path, output, subset='test', iter
         'failure_policy': 'Logged failures count as false negatives for their gold class, not as a fifth deployment label. Fixed four-class macro-F1 uses the full selected cohort; invalid_output is an audit column only.',
         'quotation_validation': 'all accepted model quotations pass exact substring checks; failed responses are separate; semantic support requires human review',
     }
+    result['evidence_context'] = evidence_context_summary(selected)
     reasons = {k: v.get('reason_code') for k, v in gold_rows.items()}
     result['evidence_age_analysis'] = evidence_age_analysis(
         selected, gold, methods, iterations, reasons if any(reasons.values()) else None
@@ -470,6 +492,21 @@ def evaluate(directory, predictions_path, gold_path, output, subset='test', iter
         for label, s in score['per_label'].items():
             report.append(f'| {label} | {s["precision"]:.4f} | {s["recall"]:.4f} | {s["f1"]:.4f} | {s["support"]} |')
     report.extend(evidence_age_report(result['evidence_age_analysis'], methods))
+    context = result['evidence_context']
+    report.extend(
+        [
+            '',
+            '## Evidence available to both methods',
+            '',
+            f'{context["excerpts"]} excerpts across {context["records"]} records. Context length in words: '
+            f'minimum {context["context_words"]["min"]}, median {context["context_words"]["median"]:g}, '
+            f'maximum {context["context_words"]["max"]}. '
+            f'{context["context_identical_to_quote"]} contexts are identical to their quotation.',
+            '',
+            'A stage is rarely decidable from a clause-length context. If reviewers decided the reference labels '
+            'from fuller sources, part of every score above measures missing evidence, not classifier quality.',
+        ]
+    )
     report.extend(
         [
             '',

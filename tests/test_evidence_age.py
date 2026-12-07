@@ -157,6 +157,20 @@ class GateAnalysisTests(unittest.TestCase):
         self.assertAlmostEqual(ungated['rules']['accuracy'], 2 / 3)
 
         self.assertIn('## Evidence-age gate analysis', report)
+
+        # How much text both methods could read is reported with every evaluation.
+        self.assertEqual(
+            result['evidence_context'],
+            {
+                'records': 6,
+                'excerpts': 6,
+                'context_words': {'min': 6, 'median': 6, 'max': 8},
+                'context_identical_to_quote': 6,
+                'context_scope': {'full_source_page': 6},
+            },
+        )
+        self.assertIn('## Evidence available to both methods', report)
+        self.assertIn('Context length in words: minimum 6, median 6, maximum 8.', report)
         self.assertIn('Gate decisions: 3 outdated, 2 current, 1 undetermined.', report)
         self.assertIn('| model | 1/3 | 0.2500 | 0.3333 | 0.3333 | 0.5000 |', report)
         self.assertIn('Reference reason `outdated` on records the gate left open: 1.', report)

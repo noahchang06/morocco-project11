@@ -278,6 +278,8 @@ def build(counts):
     scores["evidence_age_gate"]["settings"] = {
         key: counts["evidence_age_gate"][key] for key in ("as_of_date", "outdated_years", "undetermined_records")
     }
+    # Reported as supplied: how much text both classifiers were given.
+    scores["evidence_supplied"] = counts["evidence_supplied"]
     scores["review_agreement"] = review_agreement(counts["review_counts"])
     scores["sector_table"] = sector_table(counts["sectors"])
     return scores

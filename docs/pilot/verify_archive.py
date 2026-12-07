@@ -119,6 +119,18 @@ def reconstruct(archive):
             for method, rows in predictions.items()
         }
 
+    items = [item for row in inputs.values() for item in row["evidence"]]
+    words = sorted(len(item["quote"].split()) for item in items)
+    middle = len(words) // 2
+    median = words[middle] if len(words) % 2 else (words[middle - 1] + words[middle]) / 2
+    supplied = {
+        "records": len(inputs),
+        "excerpts": len(items),
+        "words_per_excerpt": {"min": words[0], "median": median, "max": words[-1]},
+        # Neither classifier saw any text beyond the quotation itself.
+        "context_identical_to_quote": sum(item["context"] == item["quote"] for item in items),
+    }
+
     sectors = {}
     for key, stage in primary.items():
         sector = inputs[key]["sector"]
@@ -132,6 +144,7 @@ def reconstruct(archive):
         "stage_order": STAGES,
         "confusion_matrices": matrices,
         "evidence_age_gate": gate,
+        "evidence_supplied": supplied,
         "review_counts": review_counts,
         "sectors": sectors,
     }
@@ -154,7 +167,7 @@ def main():
         parser.exit(1, f"Could not read the required archive and count tables ({type(error).__name__}).\n")
     print(
         "Verified both SHA-256 manifests, both score cohorts, evidence-age gate counts, "
-        "paired review counts, and sector counts."
+        "excerpt lengths, paired review counts, and sector counts."
     )
 
 

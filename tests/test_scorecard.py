@@ -168,6 +168,18 @@ class PublishedScorecardTests(unittest.TestCase):
         low, high = intervals['95_percent_intervals_for_differences']['llm_minus_rules']
         self.assertIn(f'{low:.2f} to {high:.2f} for the difference', self.page)
 
+    def test_documented_excerpt_lengths_match_counts(self):
+        supplied = self.result['evidence_supplied']
+        words = supplied['words_per_excerpt']
+        self.assertIn(
+            f'Both methods received {supplied["excerpts"]} quotations across the {supplied["records"]} records. '
+            f'Each quotation is {words["min"]} to {words["max"]} words long (median {words["median"]:g})',
+            self.page,
+        )
+        # The statement that neither classifier saw surrounding text rests on this count.
+        self.assertEqual(supplied['context_identical_to_quote'], supplied['excerpts'])
+        self.assertIn(f'{words["min"]} to {words["max"]} words long', self.readme)
+
     def test_gated_counts_are_part_of_the_cohort_counts(self):
         for cohort, methods in self.counts['evidence_age_gate']['gated_records'].items():
             for method, gated in methods.items():
