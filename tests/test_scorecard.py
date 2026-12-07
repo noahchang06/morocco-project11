@@ -134,6 +134,82 @@ class PublishedScorecardTests(unittest.TestCase):
         # The sector table's "after" column is the same stage-resolved group.
         self.assertEqual(self.result['sector_table']['after']['n'], split['llm']['stage_resolved_reference']['n'])
 
+    def test_evidence_age_gate_values_and_documented_table(self):
+        gate = self.result['evidence_age_gate']['primary']
+        self.assertEqual(gate['gated_records'], 6)
+        # Every gated record has the reference label insufficiently supported.
+        self.assertEqual(
+            gate['reference_labels_of_gated_records'],
+            {'operational': 0, 'pilot': 0, 'announced': 0, 'insufficiently_supported': 6},
+        )
+        self.assertEqual(self.result['evidence_age_gate']['settings']['undetermined_records']['primary'], 0)
+        self.assertEqual(gate['unaided']['llm'], {'labelled_insufficiently_supported': 2, 'assigned_a_stage': 4})
+        self.assertEqual(f'{gate["with_gate"]["llm"]["macro_f1"]:.4f}', '0.6310')
+        self.assertEqual(f'{gate["ungated"]["llm"]["macro_f1"]:.4f}', '0.3810')
+        # The rules already apply the same check, so the gate cannot move them.
+        self.assertEqual(gate['with_gate']['rules']['macro_f1'], self.result['primary']['rules']['macro_f1'])
+        sensitivity = self.result['evidence_age_gate']['all_15_sensitivity']
+        self.assertEqual(sensitivity['gated_records'], 7)
+        self.assertEqual(f'{sensitivity["with_gate"]["llm"]["macro_f1"]:.4f}', '0.6310')
+
+        for label, method in (('Rules', 'rules'), ('LLM', 'llm')):
+            ungated, applied = gate['ungated'][method], gate['with_gate'][method]
+            correct_ungated = round(ungated['accuracy'] * ungated['n'])
+            correct = round(applied['accuracy'] * applied['n'])
+            self.assertIn(
+                f'| {label} | {gate["unaided"][method]["labelled_insufficiently_supported"]} / {gate["gated_records"]} | '
+                f'{correct_ungated} / {ungated["n"]} | {applied["macro_f1"]:.4f} | '
+                f'{correct} / {applied["n"]} ({100 * applied["accuracy"]:.1f}%) |',
+                self.page,
+            )
+        intervals = gate['with_gate_bootstrap']
+        low, high = intervals['95_percent_intervals']['llm']
+        self.assertIn(f'becomes {low:.2f} to {high:.2f}', self.page)
+        low, high = intervals['95_percent_intervals_for_differences']['llm_minus_rules']
+        self.assertIn(f'{low:.2f} to {high:.2f} for the difference', self.page)
+
+    def test_gated_counts_are_part_of_the_cohort_counts(self):
+        for cohort, methods in self.counts['evidence_age_gate']['gated_records'].items():
+            for method, gated in methods.items():
+                full = self.counts['confusion_matrices'][cohort][method]
+                for gated_row, full_row in zip(gated, full):
+                    for gated_cell, full_cell in zip(gated_row, full_row):
+                        self.assertLessEqual(gated_cell, full_cell)
+            # Both methods saw the same gated records.
+            self.assertEqual([sum(row) for row in methods['rules']], [sum(row) for row in methods['llm']])
+        broken = {'rules': [[9, 0, 0, 0]] + [[0] * 4] * 3, 'llm': [[9, 0, 0, 0]] + [[0] * 4] * 3}
+        matrices = dict(self.counts['confusion_matrices']['primary'])
+        matrices['majority_class'] = self.card.majority_class_matrix(matrices['llm'], list(LABELS))
+        with self.assertRaises(ValueError):
+            self.card.evidence_age_gate(matrices, broken, list(LABELS))
+
+    def test_archive_verifier_uses_the_same_evidence_age_decision(self):
+        from morocco.study import evidence_age
+
+        spec = importlib.util.spec_from_file_location('pilot_verify_archive', PILOT / 'verify_archive.py')
+        verifier = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(verifier)
+        cases = [
+            ('2026-11-08', 2, ['2023-01-01']),
+            ('2026-11-08', 2, ['2024-11-07']),
+            ('2026-11-08', 2, ['2024-11-08']),
+            ('2026-11-08', 2, ['2019-05-30', '2024-06-10']),
+            ('2026-11-08', 2, ['2025-05-29', None]),
+            ('2026-11-08', 2, [None, '2020-01-01']),
+            ('2026-11-08', 2, [None]),
+            ('2026-11-08', 3, ['2024-01-01']),
+            ('2028-02-29', 2, ['2026-02-27']),
+            ('2028-02-29', 2, ['2026-02-28']),
+        ]
+        for as_of, years, dates in cases:
+            record = {
+                'record_id': 'a',
+                'as_of_date': as_of,
+                'outdated_years': years,
+                'evidence': [{'quote': 'x', 'source_date': value} for value in dates],
+            }
+            self.assertEqual(verifier.evidence_age(record), evidence_age(record)['status'], (as_of, years, dates))
+
 
 class ScorecardFunctionTests(unittest.TestCase):
     def setUp(self):

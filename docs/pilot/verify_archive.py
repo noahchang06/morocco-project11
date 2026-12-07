@@ -1,6 +1,7 @@
 """Rebuild public counts from the team's November 9 archive without extracting files."""
 
 import argparse
+from datetime import date
 import hashlib
 import json
 from pathlib import Path
@@ -46,6 +47,26 @@ def matrix(pairs):
     return counts
 
 
+def evidence_age(record):
+    """Same decision as morocco.study.evidence_age, repeated so this script stays standalone.
+
+    outdated: every excerpt has an exact source date and the newest one is more
+    than outdated_years before as_of_date. A missing date is unknown, never old.
+    """
+    cutoff = date.fromisoformat(record["as_of_date"])
+    year = cutoff.year - record["outdated_years"]
+    try:
+        threshold = cutoff.replace(year=year)
+    except ValueError:  # leap day
+        threshold = cutoff.replace(year=year, day=28)
+    dates = [date.fromisoformat(item["source_date"]) for item in record["evidence"] if item.get("source_date")]
+    if dates and max(dates) >= threshold:
+        return "current"
+    if dates and len(dates) == len(record["evidence"]):
+        return "outdated"
+    return "undetermined"
+
+
 def reconstruct(archive):
     ref = keyed_rows(archive, "adjudicated_reference.jsonl")
     inputs = keyed_rows(archive, "llm/frozen/inputs.jsonl")
@@ -79,6 +100,25 @@ def reconstruct(archive):
         (a.replace(" ", "_"), b.replace(" ", "_")) for a, b in pairs if a and b
     )
 
+    settings = {(row["as_of_date"], row["outdated_years"]) for row in inputs.values()}
+    if len(settings) != 1:
+        raise VerificationError("The frozen inputs do not share one cutoff and evidence-age window.")
+    as_of_date, outdated_years = settings.pop()
+    age = {key: evidence_age(row) for key, row in inputs.items()}
+    gate = {
+        "as_of_date": as_of_date,
+        "outdated_years": outdated_years,
+        "undetermined_records": {},
+        "gated_records": {},
+    }
+    for name, reference in (("primary", primary), ("all_15_sensitivity", sensitivity)):
+        gate["undetermined_records"][name] = sum(age[key] == "undetermined" for key in reference)
+        # Only the records the date check marks outdated, cross-tabulated as usual.
+        gate["gated_records"][name] = {
+            method: matrix((stage, rows[key]["label"]) for key, stage in reference.items() if age[key] == "outdated")
+            for method, rows in predictions.items()
+        }
+
     sectors = {}
     for key, stage in primary.items():
         sector = inputs[key]["sector"]
@@ -91,6 +131,7 @@ def reconstruct(archive):
     return {
         "stage_order": STAGES,
         "confusion_matrices": matrices,
+        "evidence_age_gate": gate,
         "review_counts": review_counts,
         "sectors": sectors,
     }
@@ -111,7 +152,10 @@ def main():
         parser.exit(1, f"{error}\n")
     except (OSError, BadZipFile, KeyError, ValueError, TypeError) as error:
         parser.exit(1, f"Could not read the required archive and count tables ({type(error).__name__}).\n")
-    print("Verified both SHA-256 manifests, both score cohorts, paired review counts, and sector counts.")
+    print(
+        "Verified both SHA-256 manifests, both score cohorts, evidence-age gate counts, "
+        "paired review counts, and sector counts."
+    )
 
 
 if __name__ == "__main__":

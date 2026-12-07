@@ -15,7 +15,7 @@ As of December 2026:
 | Area | State |
 |---|---|
 | Classification pilot | Done as a retrospective development exercise: 15 supplied records, 14 scored. See the [results](docs/pilot/README.md), including [what the score difference reflects](docs/pilot/README.md#what-the-score-difference-reflects). |
-| Rule baseline | Returned `insufficiently_supported` for every pilot record, so on this sample it equals a majority-class guess. Its cue list has not been revised since `draft-4`. |
+| Rule baseline | Returned `insufficiently_supported` for every pilot record, so on this sample it equals a majority-class guess. Its only correct predictions came from the date check; on each of the eight other records it abstained as `ambiguous`. Its cue list has not been revised since `draft-4`. |
 | Reference labels | A human-reconciled working reference, finalized after the predictions had been inspected. This repository records no independent, blinded two-reviewer labels for either cohort. See the [AI-use record](AI_USE_DISCLOSURE.md). |
 | Held-out evaluation | Not done. This repository records no independent reference labels for the five-record November 8 cohort; the larger benchmark in the report is a proposed follow-up. |
 | Sponsor-facing evidence table | Not in this repository. Record-level evidence stays in the team's private archive and course supplement. |
@@ -25,11 +25,11 @@ As of December 2026:
 
 ### Known gaps and suggested next steps
 
-1. **Separate the two decisions inside the label.** `morocco.experiment evaluate` now applies the two-year evidence-age rule in code and reports stage classification separately (see `evidence_age_analysis` in `results.json` and the last section of `report.md`). It has been tested on synthetic records only. Rerun the evaluation on the private pilot run to get the real split; the published score gap still mixes the two.
+1. **Separate the two decisions inside the label.** Done for the pilot. With the two-year evidence-age rule applied in code, the LLM matches 11 of 14 reference labels (macro-F1 0.6310, up from 0.4504) and the rules stay at 6 of 14; see [the results](docs/pilot/README.md#with-the-evidence-age-rule-applied-in-code). `morocco.experiment evaluate` writes the same analysis for any future run. A next run should apply the rule in code from the start and report stage classification on its own.
 2. **Give the comparison a real baseline.** Either revise the rule cues on development data only and re-freeze them under a new `RULE_VERSION`, or present the rules as the majority-class floor they currently are.
 3. **Clarify the pilot stage.** Neither reference pilot was predicted as a pilot. Add worked examples to the guide and prompt before the next run.
 4. **Collect independently labelled records.** Two reviewers label before anyone sees predictions; report agreement and intervals. Even 15 to 20 such records would support a stronger claim than the current sample.
-5. **Make the November 9 inputs rebuildable.** The pilot packets carry a `source_date_as_supplied` field that no module here writes, so the packet-assembly step cannot be rerun from the public code. Only the aggregate counts are public.
+5. **Make the November 9 inputs rebuildable.** The pilot packets carry a `source_date_as_supplied` field that no module here writes, so the packet-assembly step cannot be rerun from the public code. The scripts that did it are kept in the `reproduction/` folder of the team's private archive; publishing them after a check for anything that should stay private would close this gap. Only the aggregate counts are public.
 6. **Publish a record-level table if sharing conditions allow.** Organization, use case, sector, stage, quotation and source link per record would serve both the sponsor and reproducibility.
 
 ## How this can be useful in Morocco
