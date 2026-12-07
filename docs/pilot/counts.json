@@ -70,6 +70,12 @@
       }
     }
   },
+  "evidence_supplied": {
+    "records": 15,
+    "excerpts": 18,
+    "words_per_excerpt": {"min": 7, "median": 12, "max": 14},
+    "context_identical_to_quote": 18
+  },
   "review_counts": [
     [3, 0, 0, 0],
     [0, 1, 0, 1],
