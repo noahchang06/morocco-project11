@@ -8,7 +8,8 @@ Everything here is arithmetic on counts.json. It needs no record-level data,
 no API key and no installed package, so anyone can rerun it. The headline
 macro-F1 values are unchanged from the first published version; the baseline
 comparison, the split by reference group and the bootstrap intervals were
-added afterwards as descriptive context for a 14-record development sample.
+added afterwards as descriptive context for a 14-record development sample,
+as were the scores with the evidence-age rule applied in code.
 """
 
 import json
@@ -173,6 +174,52 @@ def bootstrap_intervals(matrices, stages, iterations=BOOTSTRAP_ITERATIONS, seed=
     }
 
 
+def evidence_age_gate(matrices, gated, stages):
+    """Scores with the evidence-age rule applied in code instead of by each method.
+
+    gated[method] is the confusion matrix of only those records that the date
+    check marks outdated (every excerpt dated, newest older than the window).
+    Three views follow from it and the full matrices:
+
+    unaided      what each method did with the gated records
+    ungated      stage classification on the remaining records
+    with_gate    the full cohort when a gated record is always labelled
+                 insufficiently supported, whatever the method returned
+    """
+    insufficient = stages.index(INSUFFICIENT)
+    size = range(len(stages))
+    reference = [sum(row) for row in next(iter(gated.values()))]
+    gated = dict(gated)
+    # The constant baseline's gated records are its share of the same references.
+    target = [index for index, column in enumerate(zip(*matrices["majority_class"])) if sum(column)][0]
+    gated["majority_class"] = [[count if column == target else 0 for column in size] for count in reference]
+    result = {
+        "gated_records": sum(reference),
+        "reference_labels_of_gated_records": dict(zip(stages, reference)),
+        "unaided": {},
+        "ungated": {},
+        "with_gate": {},
+    }
+    applied = {}
+    for method, matrix in matrices.items():
+        part = gated[method]
+        kept = [[matrix[row][column] - part[row][column] for column in size] for row in size]
+        if any(value < 0 for row in kept for value in row):
+            raise ValueError("Gated counts exceed the cohort counts for " + method)
+        applied[method] = [
+            [kept[row][column] + (sum(part[row]) if column == insufficient else 0) for column in size] for row in size
+        ]
+        labelled = sum(row[insufficient] for row in part)
+        result["unaided"][method] = {
+            "labelled_insufficiently_supported": labelled,
+            "assigned_a_stage": sum(reference) - labelled,
+        }
+        result["ungated"][method] = classification_scores(kept, stages)
+        result["with_gate"][method] = classification_scores(applied[method], stages)
+    result["with_gate_bootstrap"] = bootstrap_intervals(applied, stages)
+    return result
+
+
 def review_agreement(matrix):
     rows = [sum(row) for row in matrix]
     columns = [sum(column) for column in zip(*matrix)]
@@ -209,8 +256,10 @@ def build(counts):
     scores = {}
     splits = {}
     intervals = {}
+    all_matrices = {}
     for cohort, methods in counts["confusion_matrices"].items():
         matrices = dict(methods)
+        all_matrices[cohort] = matrices
         # Every method in a cohort is scored against the same reference labels.
         matrices["majority_class"] = majority_class_matrix(next(iter(methods.values())), stages)
         scores[cohort] = {
@@ -222,6 +271,13 @@ def build(counts):
         intervals[cohort] = bootstrap_intervals(matrices, stages)
     scores["reference_group_split"] = splits
     scores["bootstrap"] = intervals
+    scores["evidence_age_gate"] = {
+        cohort: evidence_age_gate(all_matrices[cohort], gated, stages)
+        for cohort, gated in counts["evidence_age_gate"]["gated_records"].items()
+    }
+    scores["evidence_age_gate"]["settings"] = {
+        key: counts["evidence_age_gate"][key] for key in ("as_of_date", "outdated_years", "undetermined_records")
+    }
     scores["review_agreement"] = review_agreement(counts["review_counts"])
     scores["sector_table"] = sector_table(counts["sectors"])
     return scores
